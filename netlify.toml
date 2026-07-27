@@ -1,0 +1,45 @@
+# F&M Logistics · Netlify-instellingen
+# De site is statisch en heeft geen bouwstap. Alleen de formulierfunctie draait
+# server-side. Bij hosting op Cloudflare Pages is dit bestand niet nodig.
+
+[build]
+  publish = "."
+  command = ""
+  functions = "netlify/functions"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+
+# Beeld verandert vrijwel nooit, dus dat mag lang blijven staan.
+[[headers]]
+  for = "/assets/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/assets/favicon/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"
+
+# Stijl en scripts bewust kort. Hier staan de teksten in, en die worden na
+# livegang nog aangepast. Met een jaar onveranderlijke cache zou een bezoeker
+# de oude tekst blijven zien.
+[[headers]]
+  for = "/assets/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/assets/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
