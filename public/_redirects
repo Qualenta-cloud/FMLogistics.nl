@@ -1,0 +1,17 @@
+# F&M Logistics · omleidingen
+# De site was eerst ingedeeld rond drie diensten met een eigen pagina per
+# dienst. Die indeling is vervallen: expeditie is de dienst, opslag en overslag
+# zijn schakels binnen een zending. De oude adressen blijven werken en komen
+# uit op de pagina die het onderwerp nu behandelt, zodat een gedeelde link of
+# een bladwijzer nooit op een foutpagina uitkomt.
+
+/diensten   /expeditie  301
+/transport  /expeditie  301
+/opslag     /expeditie  301
+/overslag   /expeditie  301
+
+# ook de varianten met .html, voor links van voor de overstap naar schone URL's
+/diensten.html   /expeditie  301
+/transport.html  /expeditie  301
+/opslag.html     /expeditie  301
+/overslag.html   /expeditie  301

@@ -1,7 +1,7 @@
 /* =====================================================================
    F&M LOGISTICS · netlify/functions/contact.mjs
    Netlify Function. Zelfde adres, zelfde gedrag als de Cloudflare-variant:
-   beide luisteren op /contact, dus het formulier hoeft niet te veranderen
+   beide luisteren op /api/contact, dus het formulier hoeft niet te veranderen
    als de site van host wisselt.
 
    Instellen in Netlify, bij Site configuration, Environment variables:
@@ -16,4 +16,4 @@ import { handleContact } from '../../functions/_core.js';
 
 export default async (request) => handleContact(request, process.env);
 
-export const config = { path: '/contact', method: ['POST'] };
+export const config = { path: '/api/contact', method: ['POST'] };

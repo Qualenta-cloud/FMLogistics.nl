@@ -1,0 +1,13 @@
+# F&M Logistics · Cloudflare Pages
+# Hiermee weet Wrangler twee dingen zonder dat je ze hoeft mee te typen:
+# welke map live gaat (public) en onder welke projectnaam. Alles wat buiten
+# public staat — de intake, het bronmateriaal, deze instellingen — blijft op
+# je eigen schijf. De map functions/ hoort bewust NIET in public: die wordt
+# door Cloudflare als code uitgevoerd, niet als bestand uitgeserveerd.
+#
+# Deployen:  npx wrangler pages deploy
+# Lokaal:    npx wrangler pages dev public
+
+name = "fm-logistics"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-07-28"

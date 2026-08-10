@@ -1,6 +1,40 @@
 # Website F&M Logistics
 
-Statische website, gebouwd door Qualenta. Pure HTML, CSS en vanilla JavaScript, geen bouwstap en geen frameworks. De pagina's werken door `index.html` te openen in een browser. Alleen het contactformulier heeft de server nodig, want dat verstuurt echte e-mail.
+Statische website, gebouwd door Qualenta. Pure HTML, CSS en vanilla JavaScript, geen bouwstap en geen frameworks. De pagina's werken door `public/index.html` te openen in een browser. Alleen het contactformulier heeft de server nodig, want dat verstuurt echte e-mail.
+
+## Versie 2 · de positionering
+
+Na de eerste terugkoppeling van de klant is de indeling omgegooid. Versie 1 presenteerde **drie gelijkwaardige diensten** — transport, opslag en overslag — elk met een eigen pagina en een eigen plek in het menu. Dat gaf een verkeerd beeld: F&M is expediteur, en opslag en overslag zijn schakels binnen een zending, geen aanbod op zichzelf.
+
+Wat daarvoor in de plaats staat:
+
+- De homepage draait om **het totaalpakket**, met drie pijlers: volledig ontzorgd, geen bestemming te gek, één aanspreekpunt.
+- `expeditie.html` is de enige inhoudelijke pagina over het werk. Opslag en overslag staan daar in één blok, expliciet als schakel binnen een transport.
+- `transport.html`, `opslag.html`, `overslag.html` en `diensten.html` zijn vervallen. `public/_redirects` stuurt de oude adressen naar `/expeditie`, zodat gedeelde links blijven werken.
+- Het uitklapmenu is weg; de navigatie is één niveau diep.
+
+Versie 1 staat volledig in `_versie-1-backup/`. Die map ligt buiten `public/` en komt dus nooit online. Verwijder hem pas als versie 2 definitief is goedgekeurd.
+
+## Mapindeling
+
+```
+public/      alles wat live gaat: de pagina's, assets/, robots.txt,
+             sitemap.xml en _headers
+functions/   serverfunctie voor het formulier; wordt door Cloudflare
+             als code uitgevoerd, niet als bestand uitgeserveerd
+netlify/     dezelfde functie voor Netlify, als uitwijk
+wrangler.toml   vertelt Cloudflare dat public/ de map is die live gaat
+```
+
+Alles wat **buiten `public/`** staat komt niet op het internet. Dat is bewust: de intake, het bronmateriaal in `_bronbestanden/` en dit bestand horen niet openbaar. Zet nieuwe pagina's of beeld dus altijd in `public/`.
+
+### URL's: schoon naar buiten, `.html` naar binnen
+
+Cloudflare serveert `expeditie.html` op `/expeditie` en stuurt `/expeditie.html` daarheen met een 308. Daarom staan alle **canonical-tags, hreflang-regels, `og:url`'s, de kruimelpaden in de structured data en de sitemap** op de schone vorm zonder `.html` — anders wijst een canonical naar een omleiding en meldt Search Console "Pagina met omleiding".
+
+De **links in de navigatie houden bewust wel `.html`** (`href="contact.html"`). Zo blijft de site ook werken als je `public/index.html` gewoon vanaf de schijf opent, zonder server. Live kost dat één 308 per eerste klik, en die onthoudt de browser.
+
+Voeg je een pagina toe, houd dan beide kanten aan: relatief mét `.html` in de links, absoluut zónder `.html` in de metadata en de sitemap.
 
 Domein: **fmlogistics.nl**. Alle canonical-tags, de sitemap en de structured data verwijzen naar `https://www.fmlogistics.nl/`.
 
@@ -15,17 +49,19 @@ Web3Forms was vol, dus het formulier loopt nu via een eigen serverfunctie die de
 ### Hoe het in elkaar zit
 
 ```
-contact.html   formulier post naar /contact
+contact.html   formulier post naar /api/contact
      |
 functions/_core.js        alle logica: validatie, spamfilter, mail opbouwen
      |                    (wordt door beide varianten hieronder gebruikt)
-     |-- functions/contact.js          Cloudflare Pages Function
+     |-- functions/api/contact.js      Cloudflare Pages Function
      |-- netlify/functions/contact.mjs Netlify Function
      |
 Resend API  -->  mail naar planning@fmlogistics.nl, reply-to is de aanvrager
 ```
 
-Beide hosts luisteren op hetzelfde adres `/contact`. Wisselen van Cloudflare naar Netlify of terug vraagt dus geen enkele aanpassing in de HTML.
+Beide hosts luisteren op hetzelfde adres `/api/contact`. Wisselen van Cloudflare naar Netlify of terug vraagt dus geen enkele aanpassing in de HTML.
+
+**Waarom `/api/contact` en niet `/contact`.** Cloudflare Pages serveert `contact.html` uit zichzelf al op `/contact`, en stuurt `/contact.html` met een 308 daarheen. Stond de functie ook op `/contact`, dan claimden de pagina en de functie hetzelfde adres en wezen ze naar elkaar door: `/contact` naar `/contact.html`, en die weer terug. De contactpagina was daarmee onbereikbaar — "too many redirects". Op Netlify speelt dat niet, dus het viel daar niet op. Verplaats de functie dus nooit terug naar `/contact`.
 
 ### Instellen, eenmalig
 
@@ -40,8 +76,18 @@ Beide hosts luisteren op hetzelfde adres `/contact`. Wisselen van Cloudflare naa
    | `FM_MAIL_TO` | nee | `planning@fmlogistics.nl` |
    | `FM_MAIL_FROM` | nee | `F&M Logistics website <website@fmlogistics.nl>` |
 
-   Bij Cloudflare Pages staat dat onder Settings, Variables and Secrets. Bij Netlify onder Site configuration, Environment variables.
-5. In `netlify.toml` staan de cachekoppen. Beeld blijft een jaar staan, maar CSS en JavaScript bewust maar vijf minuten: de teksten zitten in `translations.js`, en met een lange cache zou een bezoeker na een tekstwijziging de oude versie blijven zien. Bij Netlify wordt `netlify.toml` automatisch opgepakt. Bij Cloudflare Pages is dat bestand niet nodig; zet daar de build output directory op de hoofdmap en laat het build-commando leeg.
+   Bij Cloudflare Pages staat dat onder Settings, Variables and Secrets. Bij Netlify onder Site configuration, Environment variables. Zet de sleutel bij Cloudflare als **Secret**, niet als gewone variabele, en voor **beide** omgevingen (Production en Preview) — anders werkt het formulier op een preview-deploy niet.
+5. De cachekoppen en beveiligingsheaders staan twee keer, want elke host leest zijn eigen bestand: `public/_headers` voor Cloudflare, `netlify.toml` voor Netlify. Pas je de een aan, pas dan ook de ander aan. Beeld blijft een jaar staan, maar CSS en JavaScript bewust maar vijf minuten: de teksten zitten in `translations.js`, en met een lange cache zou een bezoeker na een tekstwijziging de oude versie blijven zien.
+
+### Deployen naar Cloudflare Pages
+
+```bash
+npx wrangler pages deploy
+```
+
+Meer is het niet: `wrangler.toml` wijst naar `public/`, en de map `functions/` wordt automatisch meegenomen en gecompileerd. De eerste keer vraagt Wrangler om in te loggen en om het project aan te maken.
+
+**Doe dit niet via de knop "Upload assets" in het dashboard.** Die weg kan de map `functions/` niet uitvoeren — het dashboard blokkeert de deploy zelfs zolang die map in de upload zit. Het formulier werkt dan niet.
 
 ### Waarom deze aanpak
 
@@ -50,7 +96,8 @@ Beide hosts luisteren op hetzelfde adres `/contact`. Wisselen van Cloudflare naa
 - **De sleutel blijft geheim.** Die staat op de server, niet in de JavaScript van de pagina. Dat kan niet met een aanpak waarbij het formulier rechtstreeks naar een API post.
 - **Reply-to staat goed.** Antwoorden op de melding gaat rechtstreeks naar de aanvrager, dus Mike kan direct terugmailen.
 - **AVG.** De gegevens gaan alleen langs de host en Resend. Beide staan in de privacyverklaring beschreven als verwerker.
-- **Werkt zonder JavaScript.** Staat JavaScript uit, dan post het formulier gewoon en stuurt de functie de bezoeker terug naar `contact.html?verzonden=1`, waar de bevestiging alsnog verschijnt. De taalkeuze blijft daarbij staan.
+- **Werkt zonder JavaScript.** Staat JavaScript uit, dan post het formulier gewoon en stuurt de functie de bezoeker terug naar de contactpagina. De taalkeuze blijft daarbij staan.
+- **Nooit een valse bevestiging.** De uitkomst gaat mee in de URL: `?verzonden=1` verschijnt alleen als Resend de mail heeft aangenomen. Lukt dat niet, dan komt de bezoeker terug met `?fout=1` (of `?fout=velden` bij onvolledige invoer) en krijgt hij het telefoonnummer en het mailadres te zien. Zo verdwijnt een aanvraag nooit stilletjes terwijl de bezoeker denkt dat hij binnen is.
 
 ### Spam tegenhouden
 
@@ -65,8 +112,10 @@ Komt er ondanks dat spam door, dan is Cloudflare Turnstile de volgende stap. Dat
 ### Lokaal proberen
 
 ```bash
-npx wrangler pages dev .
+npx wrangler pages dev public
 ```
+
+Dat draait dezelfde runtime als Cloudflare zelf, dus ook het formulier en `public/_headers` werken. Wil je de mail echt versturen tijdens het testen, zet dan de sleutel in een bestand `.dev.vars` in de hoofdmap (`RESEND_API_KEY="..."`). Dat bestand staat in `.gitignore` en hoort daar te blijven.
 
 Of bij Netlify:
 
@@ -85,8 +134,9 @@ Zonder die commando's werkt de site wel, maar geeft het formulier netjes de meld
 3. **LinkedIn.** De bedrijfspagina bestaat nog niet. In de footer en op de contactpagina staat daarom een placeholder met het label `binnenkort` en géén link, zodat niemand op een verkeerd bedrijf uitkomt. Zoek op `QUALENTA` in de HTML voor de plekken.
 4. **Algemene voorwaarden.** `algemene-voorwaarden.html` heeft een gemarkeerd placeholder-blok. Vaststellen met de klant welke voorwaarden gelden (voor Nederlandse expediteurs zijn de Nederlandse Expeditievoorwaarden gebruikelijk, voor wegvervoer AVC en CMR), daarna het blok vervangen en een PDF toevoegen. Noem pas een specifieke set zodra dat bevestigd is.
 5. **Datum privacyverklaring.** Staat nu op 26 juli 2026. Bijwerken bij elke inhoudelijke wijziging.
-6. **404.** De host zo instellen dat `404.html` als foutpagina wordt geserveerd.
+6. **404.** Cloudflare Pages pakt `public/404.html` vanzelf op als foutpagina; er is niets in te stellen.
 7. **Logo.** Uit het aangeleverde JPG zijn de contouren nagetrokken tot een vectorversie, zodat het logo op elk formaat scherp is. Levert de klant later een eigen vectorbestand, dan kan `logo-fm.svg` daardoor vervangen worden; let er dan op dat de witte variant ook wordt bijgewerkt.
+8. **Formulier natrekken na de eerste deploy.** Vul het formulier één keer echt in op de live site en controleer of de mail bij `planning@` binnenkomt. Blijft hij weg, kijk dan in het Cloudflare-dashboard onder Workers & Pages bij Logs: de functie schrijft daar op wat Resend antwoordde, mét het e-mailadres van de aanvrager, zodat een gemiste aanvraag altijd te achterhalen is.
 
 ---
 

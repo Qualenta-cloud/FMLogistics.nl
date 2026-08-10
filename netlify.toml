@@ -3,7 +3,7 @@
 # server-side. Bij hosting op Cloudflare Pages is dit bestand niet nodig.
 
 [build]
-  publish = "."
+  publish = "public"
   command = ""
   functions = "netlify/functions"
 

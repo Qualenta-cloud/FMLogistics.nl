@@ -77,17 +77,36 @@ function clean(value, max) {
 }
 
 /* Omleiding na een verzending zonder JavaScript. Wij houden de taal aan van
-   de pagina waar het formulier op stond. */
-function redirectBack(request) {
+   de pagina waar het formulier op stond.
+
+   De uitkomst gaat mee in de URL, en dat luistert nauw: dit pad meldde eerder
+   altijd ?verzonden=1, ook als de mail nooit de deur uit ging. Een bezoeker
+   zonder JavaScript kreeg dan "uw aanvraag is binnen" te zien terwijl er niets
+   verstuurd was, en niemand die het merkte. Nu is er precies één uitkomst die
+   ?verzonden=1 oplevert: een e-mail die Resend heeft aangenomen.
+     status 'ok'     de mail is aangenomen
+     status 'velden' de invoer was onvolledig of ongeldig
+     status 'fout'   er ging iets mis bij het versturen */
+function redirectBack(request, status) {
   let target = new URL('/contact.html', request.url);
   const ref = request.headers.get('referer');
   if (ref) {
     try {
       const url = new URL(ref);
-      if (url.origin === new URL(request.url).origin) target = url;
+      /* Alleen terug naar de contactpagina zelf. Een referer van een andere
+         pagina volgen zou de melding op een pagina zetten die er geen vak
+         voor heeft: de bezoeker ziet dan niets en denkt dat het gelukt is. */
+      const path = url.pathname.replace(/\/$/, '');
+      if (url.origin === new URL(request.url).origin &&
+          (path === '/contact' || path === '/contact.html')) {
+        target = url;
+      }
     } catch (e) { /* onbruikbare referer, standaard aanhouden */ }
   }
-  target.searchParams.set('verzonden', '1');
+  target.searchParams.delete('verzonden');
+  target.searchParams.delete('fout');
+  if (status === 'ok') target.searchParams.set('verzonden', '1');
+  else target.searchParams.set('fout', status === 'velden' ? 'velden' : '1');
   target.hash = 'aanvraag';
   return new Response(null, { status: 303, headers: { location: target.toString() } });
 }
@@ -104,18 +123,20 @@ export async function handleContact(request, env) {
   try {
     form = await request.formData();
   } catch (e) {
-    return wantsJson ? json({ ok: false, error: 'bad_request' }, 400) : redirectBack(request);
+    return wantsJson ? json({ ok: false, error: 'bad_request' }, 400) : redirectBack(request, 'fout');
   }
 
-  /* 1 · honeypot. Een bot vult alles in, ook het veld dat verborgen is. */
+  /* 1 · honeypot. Een bot vult alles in, ook het veld dat verborgen is.
+     Een bot krijgt bewust wél de bevestiging te zien: wie denkt dat het
+     gelukt is, probeert het niet nog eens op een andere manier. */
   if (clean(form.get('_gotcha'), 200)) {
-    return wantsJson ? json({ ok: true, skipped: true }) : redirectBack(request);
+    return wantsJson ? json({ ok: true, skipped: true }) : redirectBack(request, 'ok');
   }
 
   /* 2 · invultijd. Wie binnen tweeënhalve seconde verzendt, typt niet. */
   const stamp = Number(form.get('_t'));
   if (Number.isFinite(stamp) && stamp > 0 && Date.now() - stamp < MIN_FILL_MS) {
-    return wantsJson ? json({ ok: true, skipped: true }) : redirectBack(request);
+    return wantsJson ? json({ ok: true, skipped: true }) : redirectBack(request, 'ok');
   }
 
   /* 3 · velden overnemen en valideren */
@@ -133,7 +154,7 @@ export async function handleContact(request, env) {
   if (!form.get('consent')) errors.consent = 'required';
 
   if (Object.keys(errors).length) {
-    return wantsJson ? json({ ok: false, error: 'validation', fields: errors }, 422) : redirectBack(request);
+    return wantsJson ? json({ ok: false, error: 'validation', fields: errors }, 422) : redirectBack(request, 'velden');
   }
 
   /* 4 · e-mail opbouwen */
@@ -175,7 +196,8 @@ export async function handleContact(request, env) {
   /* 5 · versturen via Resend */
   const key = env && env.RESEND_API_KEY;
   if (!key) {
-    return wantsJson ? json({ ok: false, error: 'not_configured' }, 500) : redirectBack(request);
+    console.error('RESEND_API_KEY ontbreekt op de host: aanvraag van ' + data.email + ' is NIET verstuurd.');
+    return wantsJson ? json({ ok: false, error: 'not_configured' }, 500) : redirectBack(request, 'fout');
   }
 
   const payload = {
@@ -198,15 +220,16 @@ export async function handleContact(request, env) {
       body: JSON.stringify(payload)
     });
   } catch (e) {
-    return wantsJson ? json({ ok: false, error: 'upstream_unreachable' }, 502) : redirectBack(request);
+    console.error('Resend was niet bereikbaar; aanvraag van ' + data.email + ' is NIET verstuurd.');
+    return wantsJson ? json({ ok: false, error: 'upstream_unreachable' }, 502) : redirectBack(request, 'fout');
   }
 
   if (!res.ok) {
     let detail = '';
     try { detail = (await res.text()).slice(0, 300); } catch (e) { /* niets */ }
-    console.error('Resend weigerde de aanvraag:', res.status, detail);
-    return wantsJson ? json({ ok: false, error: 'send_failed' }, 502) : redirectBack(request);
+    console.error('Resend weigerde de aanvraag van ' + data.email + ':', res.status, detail);
+    return wantsJson ? json({ ok: false, error: 'send_failed' }, 502) : redirectBack(request, 'fout');
   }
 
-  return wantsJson ? json({ ok: true }) : redirectBack(request);
+  return wantsJson ? json({ ok: true }) : redirectBack(request, 'ok');
 }

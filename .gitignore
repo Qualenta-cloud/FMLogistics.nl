@@ -1,0 +1,11 @@
+# Lokale sleutels. Dit bestand hoort NOOIT ergens anders te komen dan op deze
+# schijf: het bevat de Resend-sleutel waarmee namens fmlogistics.nl gemaild
+# kan worden. Op de host staat die sleutel als omgevingsvariabele.
+.dev.vars
+
+# Werkmap van Wrangler
+.wrangler/
+
+node_modules/
+.DS_Store
+Thumbs.db
